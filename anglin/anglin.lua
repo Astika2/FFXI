@@ -1,6 +1,6 @@
 addon.name      = 'anglin'
 addon.author    = 'Astika'
-addon.version   = '4.5'
+addon.version   = '4.5.0.1'
 addon.desc      = 'Like "Fishaid" plugin, with more insight and tracking. Updated for ToAU'
 addon.link      = 'https://github.com/Astika2/FFXI/tree/main/addons'
 
@@ -2389,36 +2389,41 @@ end
 -- ============================================================
 -- Auto-Update
 -- ============================================================
-local UPDATE_VERSION_URL = 'https://raw.githubusercontent.com/Astika2/FFXI/main/anglin/anglin.lua'
-local UPDATE_CHANGELOG_URL = 'https://raw.githubusercontent.com/Astika2/FFXI/main/anglin/CHANGELOG.md'
+
+local UPDATE_SOURCES = {
+    'https://raw.githubusercontent.com/Astika2/Anglin/tree/main/',  -- new repo
+    'https://raw.githubusercontent.com/Astika2/FFXI/main/anglin',        -- old repo (fallback)
+}
+local updateBase = UPDATE_SOURCES[1]  -- set to the winning source by fetch_remote_version()
+
 local UPDATE_FILES = {
     {
-        url      = 'https://raw.githubusercontent.com/Astika2/FFXI/main/anglin/anglin.lua',
+        rel      = 'anglin.lua',
         path     = string.format('%s\\addons\\anglin\\anglin.lua', AshitaCore:GetInstallPath()),
         label    = 'anglin.lua',
     },
     {
-        url      = 'https://raw.githubusercontent.com/Astika2/FFXI/main/anglin/data_manager.lua',
+        rel      = 'data_manager.lua',
         path     = string.format('%s\\addons\\anglin\\data_manager.lua', AshitaCore:GetInstallPath()),
         label    = 'data_manager.lua',
     },
     {
-        url      = 'https://raw.githubusercontent.com/Astika2/FFXI/main/anglin/isolating_baits.lua',
+        rel      = 'isolating_baits.lua',
         path     = string.format('%s\\addons\\anglin\\isolating_baits.lua', AshitaCore:GetInstallPath()),
         label    = 'isolating_baits.lua',
     },
     {
-        url      = 'https://raw.githubusercontent.com/Astika2/FFXI/main/anglin/resources/checker_bg.png',
+        rel      = 'resources/checker_bg.png',
         path     = string.format('%s\\addons\\anglin\\resources\\checker_bg.png', AshitaCore:GetInstallPath()),
         label    = 'resources\\checker_bg.png',
     },
     {
-        url      = 'https://raw.githubusercontent.com/Astika2/FFXI/main/anglin/sounds/README.txt',
+        rel      = 'sounds/README.txt',
         path     = string.format('%s\\addons\\anglin\\sounds\\README.txt', AshitaCore:GetInstallPath()),
         label    = 'sounds\\README.txt',
     },
     {
-        url           = 'https://raw.githubusercontent.com/Astika2/FFXI/main/anglin/sounds/skillup.wav',
+        rel           = 'sounds/skillup.wav',
         path          = string.format('%s\\addons\\anglin\\sounds\\skillup.wav', AshitaCore:GetInstallPath()),
         label         = 'sounds\\skillup.wav',
         -- Personal file (see sounds/README.txt): only fetch a default the
@@ -2447,6 +2452,52 @@ local function ver_gt(a, b)
         if ai < bi then return false end
     end
     return false
+end
+
+local function parse_remote_version(body)
+    return body:match("addon%.version%s*=%s*'([^']+)'")
+        or body:match('addon%.version%s*=%s*"([^"]+)"')
+end
+
+-- Checks every source and returns the highest version found (and the base URL
+-- it came from), or nil plus a reason if no source answered usefully.
+local function fetch_remote_version()
+    local bestVer, bestBase = nil, nil
+    local reachedAny = false
+    for _, base in ipairs(UPDATE_SOURCES) do
+        local ok, body, code = pcall(function()
+            return https.request(base .. '/anglin.lua?t=' .. os.time())
+        end)
+        if ok and code == 200 and body then
+            reachedAny = true
+            local v = parse_remote_version(body)
+            if v and (not bestVer or ver_gt(v, bestVer)) then
+                bestVer, bestBase = v, base
+            end
+        end
+    end
+    if bestVer then
+        updateBase = bestBase
+        return bestVer, bestBase
+    end
+    return nil, reachedAny and 'noversion' or 'unreachable'
+end
+
+-- Fetches the changelog, preferring the winning source, then any other.
+local function fetch_changelog()
+    local order = { updateBase }
+    for _, b in ipairs(UPDATE_SOURCES) do
+        if b ~= updateBase then table.insert(order, b) end
+    end
+    for _, base in ipairs(order) do
+        local ok, body, code = pcall(function()
+            return https.request(base .. '/CHANGELOG.md?t=' .. os.time())
+        end)
+        if ok and code == 200 and body and body ~= '' then
+            return body
+        end
+    end
+    return nil
 end
 
 -- Uses print() (synchronous, direct-to-chatlog) instead of QueueCommand's
@@ -2520,19 +2571,7 @@ local changelogMessages   = nil
 local changelogDelay      = nil
 
 local function check_for_update()
-    local ok, body, code = pcall(function()
-        return https.request(UPDATE_VERSION_URL .. '?t=' .. os.time())
-    end)
-
-    if not ok or code ~= 200 or not body then
-        return
-    end
-
-    local remote = body:match("addon%.version%s*=%s*'([^']+)'")
-    if not remote then
-        remote = body:match('addon%.version%s*=%s*"([^"]+)"')
-    end
-
+    local remote = fetch_remote_version()
     if not remote then return end
     if not CURRENT_VERSION or CURRENT_VERSION == '' then return end
 
@@ -2545,24 +2584,16 @@ local function check_for_update()
 end
 
 local function perform_update()
-    local ok, body, code = pcall(function()
-        return https.request(UPDATE_VERSION_URL .. '?t=' .. os.time())
-    end)
-
-    if not ok or code ~= 200 or not body then
-        echo('Could not reach GitHub to check for updates.')
+    local remote, err = fetch_remote_version()
+    if not remote then
+        if err == 'unreachable' then
+            echo('Could not reach GitHub to check for updates.')
+        else
+            echo('Could not determine remote version.')
+        end
         return
     end
-
-    local remote = body:match("addon%.version%s*=%s*'([^']+)'")
-    if not remote then
-        remote = body:match('addon%.version%s*=%s*"([^"]+)"')
-    end
-
-    if not remote then
-        echo('Could not determine remote version.')
-        return
-    end
+    local base = updateBase  -- download every file from the same source
 
     latestVersion = remote
     local versionChanged = ver_gt(remote, CURRENT_VERSION)
@@ -2608,7 +2639,7 @@ local function perform_update()
 
         if shouldFetch then
             local fok, fbody, fcode = pcall(function()
-                return https.request(f.url .. '?t=' .. os.time())
+                return https.request(base .. '/' .. f.rel .. '?t=' .. os.time())
             end)
 
             if not fok or fcode ~= 200 or not fbody or fbody == '' then
@@ -2653,10 +2684,8 @@ local function perform_update()
 
     if allOk and versionChanged then
         -- Fetch changelog and show all versions newer than what the player had
-        local cok, cbody, ccode = pcall(function()
-            return https.request(UPDATE_CHANGELOG_URL .. '?t=' .. os.time())
-        end)
-        if cok and ccode == 200 and cbody then
+        local cbody = fetch_changelog()
+        if cbody then
             -- Parse all sections from changelog
             -- Format: "VERSION X.X.X" header lines, "* note" bullet lines
             local sections = {}
@@ -2708,11 +2737,9 @@ end
 local function show_changelog(targetVersion)
     targetVersion = targetVersion or CURRENT_VERSION
 
-    local ok, body, code = pcall(function()
-        return https.request(UPDATE_CHANGELOG_URL .. '?t=' .. os.time())
-    end)
+    local body = fetch_changelog()
 
-    if not ok or code ~= 200 or not body then
+    if not body then
         echo('Could not reach GitHub to fetch the changelog.')
         return
     end
