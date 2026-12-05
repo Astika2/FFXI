@@ -1,8 +1,8 @@
 addon.name      = 'anglin'
 addon.author    = 'Astika'
-addon.version   = '4.5'
+addon.version   = '4.5.0.2'
 addon.desc      = 'Like "Fishaid" plugin, with more insight and tracking. Updated for ToAU'
-addon.link      = 'https://github.com/Astika2/FFXI/tree/main/anglin'
+addon.link      = 'https://github.com/Astika2/Anglin'
 
 -- Capture before the local `addon` table below shadows the global.
 local CURRENT_VERSION = addon.version
@@ -2391,7 +2391,7 @@ end
 -- ============================================================
 
 local UPDATE_SOURCES = {
-    'https://raw.githubusercontent.com/Astika2/Anglin/tree/main/',  -- new repo
+    'https://raw.githubusercontent.com/Astika2/Anglin/main',       -- new repo
     'https://raw.githubusercontent.com/Astika2/FFXI/main/anglin',        -- old repo (fallback)
 }
 local updateBase = UPDATE_SOURCES[1]  -- set to the winning source by fetch_remote_version()
