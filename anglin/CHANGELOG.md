@@ -1,3 +1,6 @@
+VERSION 4.5.0.2
+* Migrating to a new repo, this will be all of the 4.5.0.* updates (1 of 2!)
+
 VERSION 4.5
 * Added size/stacking information to the guide tab, along with which fish you can catch more than 1 of. Added new filters for this stuff.
 
