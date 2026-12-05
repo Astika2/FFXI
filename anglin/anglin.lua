@@ -2,7 +2,7 @@ addon.name      = 'anglin'
 addon.author    = 'Astika'
 addon.version   = '4.5.0.1'
 addon.desc      = 'Like "Fishaid" plugin, with more insight and tracking. Updated for ToAU'
-addon.link      = 'https://github.com/Astika2/FFXI/tree/main/addons'
+addon.link      = 'https://github.com/Astika2/FFXI/tree/main/anglin'
 
 -- Capture before the local `addon` table below shadows the global.
 local CURRENT_VERSION = addon.version
