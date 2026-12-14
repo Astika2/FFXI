@@ -1,4 +1,6 @@
-THIS REPO IS NO LONGER USED
+-----THIS REPO IS NO LONGER USED-----
+
+
 Please find the latest version of this add-on at https://github.com/Astika2/Anglin (if you get this one, when it updates, it'll grab from the new repo automatically, so not a huge deal if you grab the wrong one)
 
 
